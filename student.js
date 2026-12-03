@@ -252,7 +252,7 @@
   function openRoleSearch(index) {
     const role=(state.wizard.template.roles || []).filter(r=>r.name!=='学员')[index];
     roleSearch={index,query:'',selected:[...rolePeople(role,index)]};
-    root.insertAdjacentHTML('beforeend', `<div class="student-modal-wrap" data-role-search-modal><section class="student-modal student-role-search-modal" role="dialog" aria-modal="true" aria-label="选择${esc(role.name)}"><header class="student-modal-head">选择${esc(role.name)}</header><div class="student-modal-body"><div class="student-search-line"><input class="student-input" data-role-search-query placeholder="请输入用户名/姓名/工号" aria-label="搜索人员"><button type="button" class="student-button primary" data-st-action="role-search-submit">搜索</button></div><div class="student-role-search-results">${roleSearchResults()}</div></div><footer class="student-modal-foot"><button type="button" class="student-button" data-st-action="role-search-cancel">取消</button><button type="button" class="student-button primary" data-st-action="role-search-confirm">确定</button></footer></section></div>`);
+    root.insertAdjacentHTML('beforeend', `<div class="student-modal-wrap" data-role-search-modal><section class="student-modal student-role-search-modal" role="dialog" aria-modal="true" aria-label="选择${esc(role.name)}"><header class="student-modal-head">选择${esc(role.name)}<button class="student-drawer-close" type="button" data-st-action="role-search-cancel" aria-label="关闭">×</button></header><div class="student-modal-body"><div class="student-search-line"><input class="student-input" data-role-search-query placeholder="请输入用户名/姓名/工号" aria-label="搜索人员"><button type="button" class="student-button primary" data-st-action="role-search-submit">搜索</button></div><div class="student-role-search-results">${roleSearchResults()}</div></div><footer class="student-modal-foot"><button type="button" class="student-button" data-st-action="role-search-cancel">取消</button><button type="button" class="student-button primary" data-st-action="role-search-confirm">确定</button></footer></section></div>`);
     root.querySelector('[data-role-search-query]')?.focus({preventScroll:true});
   }
   function renderKeepingWizardPosition() {
@@ -280,22 +280,26 @@
     </section>`;
   }
 
-  function competencyItemFields(name, config) {
-    const values=state.wizard.competencyDetails[name] || {}, fields=config.fields || [];
-    const custom=fields.map((f,j)=>{ if (f.visible === false) return ''; const key=`field:${j}`, value=values[key] || ''; return `<label class="student-ability-field"><span>${f.required?'＊ ':''}${esc(f.name)}</span>${['文本框','单行文本'].includes(f.type) ? `<input class="student-input" data-st-ability="${esc(name)}" data-st-ability-key="${key}" value="${esc(value)}" placeholder="${esc(f.prompt || `请输入${f.name}`)}">` : `<textarea class="student-textarea" data-st-ability="${esc(name)}" data-st-ability-key="${key}" placeholder="${esc(f.prompt || `请输入${f.name}`)}">${esc(value)}</textarea>`}</label>`; }).join('');
-    return `${!config.hideScores ? `<label class="student-ability-field"><span>${config.scoreRequired?'＊ ':''}学员分数</span><select class="student-select" data-st-ability="${esc(name)}" data-st-ability-key="score"><option value="">请选择分数</option>${Array.from({length:21},(_,i)=>i*5).map(n=>`<option value="${n}" ${String(values.score ?? '')===String(n)?'selected':''}>${n}</option>`).join('')}</select></label><label class="student-ability-field"><span>${config.scoreRequired?'＊ ':''}打分理由</span><textarea class="student-textarea" data-st-ability="${esc(name)}" data-st-ability-key="reason" placeholder="请输入打分理由">${esc(values.reason || '')}</textarea></label>` : ''}${custom}`;
+  function competencyItemFields(name, config, person) {
+    const details=state.wizard.competencyDetails[name] || {}, values=person.key==='learner' ? details : (details.roles?.[person.key] || {}), fields=config.fields || [];
+    const disabled=state.wizard.abilityViewer!==person.key ? 'disabled' : '';
+    const attrs=`data-st-ability="${esc(name)}" data-st-ability-person="${esc(person.key)}"`;
+    const custom=fields.map((f,j)=>{ if(f.visible===false) return ''; const key=`field:${j}`, value=values[key] || ''; return `<label class="student-ability-field"><span>${f.required?'＊ ':''}${esc(f.name)}</span>${['文本框','单行文本'].includes(f.type) ? `<input class="student-input" ${attrs} data-st-ability-key="${key}" value="${esc(value)}" placeholder="${esc(f.prompt || `请输入${f.name}`)}" ${disabled}>` : `<textarea class="student-textarea" ${attrs} data-st-ability-key="${key}" placeholder="${esc(f.prompt || `请输入${f.name}`)}" ${disabled}>${esc(value)}</textarea>`}</label>`; }).join('');
+    return `${!config.hideScores ? `<label class="student-ability-field"><span>${config.scoreRequired?'＊ ':''}分数</span><select class="student-select" ${attrs} data-st-ability-key="score" ${disabled}><option value="">请选择分数</option>${Array.from({length:21},(_,i)=>i*5).map(n=>`<option value="${n}" ${String(values.score ?? '')===String(n)?'selected':''}>${n}</option>`).join('')}</select></label><label class="student-ability-field"><span>${config.scoreRequired?'＊ ':''}打分理由</span><textarea class="student-textarea" ${attrs} data-st-ability-key="reason" placeholder="请输入打分理由" ${disabled}>${esc(values.reason || '')}</textarea></label>` : ''}${custom}`;
   }
 
   function competencyPanel() {
     const categories = ['公司制度（费用管理、合同管理等）', '公司平台系统操作', '抖音平台工具操作', '行业知识：达人生态情况', '行业知识：行业趋势、竞品动态'];
     const leadership = ['企业培训产品知识', '商业敏感度', '数据驱动迭代', '项目管理与推进', '产品规划与设计', '市场洞察与用户研究'];
     const marked = state.wizard.competencies;
+    const people=[{key:'learner',label:'学员 · 测评管理'},...(state.wizard.template?.roles || []).filter(r=>r.name!=='学员').flatMap((role,i)=>rolePeople(role,i).map(name=>({key:`${i}:${name}`,label:`${role.name} · ${name}`})))];
+    if(!people.some(person=>person.key===state.wizard.abilityViewer)) state.wizard.abilityViewer='learner';
     const config=state.wizard.template?.sections?.find(s=>s.kind==='competency') || {}; 
     const tags = (items) => items.map((item) => `<button class="student-competency-tag ${marked.includes(item) ? 'is-selected' : ''}" data-st-action="competency-toggle" data-st-value="${esc(item)}" aria-pressed="${marked.includes(item)}" ${config.allowCompetencyMarking===false?'disabled':''}>${esc(item)}</button>`).join('');
     return `<section class="student-panel" id="student-section-3">${panelTitle('能力改进项')}
       <div class="student-review-radars student-wizard-radars">${competencyChart('能力要求', categories, [3,3,3,3,2], config.hideScores)}${competencyChart('领导力要求', leadership, [2,2,2,2,2,1], config.hideScores)}</div>
       <div class="student-competency-tags"><div><span>能力要求：</span><div>${tags(categories)}</div></div><div><span>领导力要求：</span><div>${tags(leadership)}</div></div></div>
-      ${marked.length ? `<details class="student-marked-competencies" open><summary><span>${esc(config.markedTitle?.trim() || '已标记的能力项')}</span><span class="student-marked-chevron" aria-hidden="true">⌃</span></summary><div class="student-marked-list">${marked.map(item => `<div class="student-marked-item"><div class="student-marked-name">${esc(item)}</div><div class="student-ability-fields">${competencyItemFields(item,config)}</div></div>`).join('')}</div></details>` : '<div class="student-info-note">可以点击上方能力标签选择本次计划需要进行改进的能力项</div>'}
+      ${marked.length ? `<details class="student-marked-competencies" open><summary><span>${esc(config.markedTitle?.trim() || '已标记的能力项')}</span><span class="student-marked-chevron" aria-hidden="true">⌃</span></summary><div class="student-ability-viewer"><label>角色视角 <select class="student-select" data-ability-viewer>${people.map(person=>`<option value="${esc(person.key)}" ${person.key===state.wizard.abilityViewer?'selected':''}>${esc(person.label)}</option>`).join('')}</select></label></div><div class="student-marked-list">${marked.map(item => `<div class="student-marked-item"><div class="student-marked-name">${esc(item)}</div>${people.map(person=>`<div class="student-ability-person"><strong>${esc(person.label)}</strong><div class="student-ability-fields">${competencyItemFields(item,config,person)}</div></div>`).join('')}</div>`).join('')}</div></details>` : '<div class="student-info-note">可以点击上方能力标签选择本次计划需要进行改进的能力项</div>'}
     </section>`;
   }
 
@@ -349,8 +353,7 @@
 
   function stageCard(phase, index) {
     const form = state.wizard.template?.action?.form || {};
-    const customAction = form.actionFields?.[0] || {name:form.typeName,visible:form.typeVisible,required:form.typeRequired,hint:form.typeHint,options:form.typeOptions};
-    const types = customAction.options || ['在岗实践','对外交流','培训学习'];
+    const customActions = form.actionFields || [{key:'actionType',name:form.typeName,visible:form.typeVisible,required:form.typeRequired,hint:form.typeHint,options:form.typeOptions,type:'下拉选择'}];
     const resources = phase.resources || [];
     const config = state.wizard.template?.action?.form || {};
     const competencySection = state.wizard.template?.sections?.find(item => item.kind === 'competency' && item.enabled !== false);
@@ -358,8 +361,8 @@
     const choices = [...new Set([...state.wizard.competencies.filter(name => allCompetencies.includes(name)), ...allCompetencies, ...(phase.competencies || [])])];
     return `<article class="student-action-card" id="student-stage-${index}"><div class="student-action-card-head"><button class="student-button text" data-st-action="remove-stage" data-st-index="${index}">删除</button></div>
       <label class="student-action-field"><span><span class="student-action-required">*</span> 行动计划名称：</span><input class="student-input" data-st-phase="name" data-st-index="${index}" value="${esc(phase.name || '')}" placeholder="请输入行动计划名称"></label>
-      ${customAction.visible !== false ? `<label class="student-action-field"><span>${customAction.required ? '<span class="student-action-required">*</span> ' : ''}${esc(customAction.name || '行动类型')}：</span><div>${customAction.hint ? `<p>${esc(customAction.hint)}</p>` : ''}<select class="student-input" data-st-phase="actionType" data-st-index="${index}"><option value="">请选择</option>${types.map(type => `<option ${phase.actionType === type ? 'selected' : ''}>${esc(type)}</option>`).join('')}</select></div></label>` : ''}
-      ${config.competencyVisible !== false ? `<div class="student-action-field"><span>${config.competencyRequired ? '<span class="student-action-required">*</span> ' : ''}关联能力项：</span><div>${config.competencyHint ? `<p>${esc(config.competencyHint)}</p>` : ''}${choices.length ? `<div class="student-competency-choices">${choices.map(name => `<label><input type="checkbox" data-st-phase-competency="${esc(name)}" data-st-index="${index}" ${(phase.competencies || []).includes(name) ? 'checked' : ''}> ${esc(name)}${state.wizard.competencies.includes(name) ? '（已标记）' : ''}</label>`).join('')}</div>` : '<span>暂无可关联的能力项，请先在计划信息中启用能力项。</span>'}</div></div>` : ''}
+      ${customActions.map((f,i)=>{if(f.visible===false)return '';const key=f.key || (i===0?'actionType':`customAction${i}`), value=phase[key] || '', attr=`data-st-phase="${esc(key)}" data-st-index="${index}"`;return `<label class="student-action-field"><span>${f.required?'<span class="student-action-required">*</span> ':''}${esc(f.name || '自定义字段')}：</span><div>${f.hint?`<p>${esc(f.hint)}</p>`:''}${f.type==='下拉选择'?`<select class="student-input" ${attr}><option value="">请选择</option>${(f.options || []).map(option=>`<option ${value===option?'selected':''}>${esc(option)}</option>`).join('')}</select>`:f.type==='文本域'?`<textarea class="student-textarea" ${attr}>${esc(value)}</textarea>`:`<input class="student-input" ${attr} value="${esc(value)}">`}</div></label>`;}).join('')}
+      ${config.competencyVisible === true ? `<div class="student-action-field"><span>${config.competencyRequired ? '<span class="student-action-required">*</span> ' : ''}关联能力项：</span><div>${config.competencyHint ? `<p>${esc(config.competencyHint)}</p>` : ''}${choices.length ? `<div class="student-competency-choices">${choices.map(name => `<label><input type="checkbox" data-st-phase-competency="${esc(name)}" data-st-index="${index}" ${(phase.competencies || []).includes(name) ? 'checked' : ''}> ${esc(name)}${state.wizard.competencies.includes(name) ? '（已标记）' : ''}</label>`).join('')}</div>` : '<span>暂无可关联的能力项，请先在计划信息中启用能力项。</span>'}</div></div>` : ''}
       <div class="student-action-field"><span>学习周期：</span><div class="student-action-dates"><input class="student-input" type="date" data-st-phase="start" data-st-index="${index}" value="${esc(phase.start || '')}" aria-label="学习周期开始日期"><span>至</span><input class="student-input" type="date" data-st-phase="end" data-st-index="${index}" value="${esc(phase.end || '')}" aria-label="学习周期结束日期"></div></div>
       <div class="student-action-activities"><strong>培养活动</strong><div class="student-action-methods">${[['custom','自学'],['course','课程'],['live','直播'],['material','资料']].filter(([,label]) => (state.wizard.template?.action?.form?.activities || ['自学','课程','直播','资料']).includes(label)).map(([kind,label]) => `<button class="student-button" data-st-action="resource-type" data-st-index="${index}" data-st-value="${kind}">＋ ${label}</button>`).join('')}</div>
       <div class="student-action-list">${resources.length ? `<div class="student-action-list-head"><span>活动名称</span><span>类型</span><span>操作</span></div>${resources.map((item, ri) => `<div class="student-action-list-row"><span>${esc(item.name || item)}</span><span>${esc(item.type === '自定义' ? '自学' : item.type || '课程')}</span><span>${['自定义','自学'].includes(item.type) ? `<button class="student-button text" data-st-action="edit-resource" data-st-index="${index}" data-st-subindex="${ri}">编辑</button>` : ''}<button class="student-button text" data-st-action="remove-resource" data-st-index="${index}" data-st-subindex="${ri}">移除</button></span></div>`).join('')}` : '<p class="student-action-empty">暂无培养活动</p>'}</div></div></article>`;
@@ -509,7 +512,7 @@
   function modalView() {
     if (!state.modal) return '';
     const isExit = state.modal === 'exit';
-    return `<div class="student-modal-wrap"><section class="student-modal"><header class="student-modal-head">${isExit ? '退出新建计划' : '确认删除本地演练记录'}</header><div class="student-modal-body">${isExit ? '未保存内容只在当前页面状态中；确认退出会放弃本地未保存修改。' : '此操作只删除当前浏览器中保存的本地演练记录，不会删除原站数据。'}</div><footer class="student-modal-foot"><button class="student-button" data-st-action="modal-cancel">取消</button><button class="student-button primary" data-st-action="modal-confirm">确认</button></footer></section></div>`;
+    return `<div class="student-modal-wrap"><section class="student-modal student-confirm-modal" role="dialog" aria-modal="true"><header class="student-modal-head">${isExit ? '退出新建计划' : '确认删除本地演练记录'}</header><div class="student-modal-body">${isExit ? '未保存内容只在当前页面状态中；确认退出会放弃本地未保存修改。' : '此操作只删除当前浏览器中保存的本地演练记录，不会删除原站数据。'}</div><footer class="student-modal-foot"><button class="student-button" data-st-action="modal-cancel">取消</button><button class="student-button primary" data-st-action="modal-confirm">确认</button></footer></section></div>`;
   }
 
   function render() {
@@ -526,7 +529,7 @@
       { label: '领导评价', required: false, multiline: false, max: 30, placeholder: '请输入', value: '' },
     ];
     state.wizard = {
-      mode, sourcePlan: planData, step: 1, section: 0, phaseSection: 0,
+      mode, sourcePlan: planData, step: 1, section: 0, phaseSection: 0, abilityViewer:'learner',
       name: planData.name || '', start: (planData.period || '').split(' ~ ')[0] || '', end: (planData.period || '').split(' ~ ')[1] || '',
       description: planData.description || '', situation: planData.situation || '', strengths: planData.strengths || '',
       development: planData.development || '', goal: planData.goal || '',
@@ -607,9 +610,9 @@
       }
       if (state.wizard.phases.some((phase) => !phase.name.trim())) return notify('请输入行动计划名称！');
       const config = state.wizard.template?.action?.form || {};
-      const customAction = config.actionFields?.[0] || {visible:config.typeVisible,required:config.typeRequired,name:config.typeName};
-      if (customAction.visible !== false && customAction.required && state.wizard.phases.some(phase => !phase.actionType)) return notify(`请选择${customAction.name || '行动类型'}！`);
-      if (config.competencyVisible !== false && config.competencyRequired && state.wizard.phases.some(phase => !(phase.competencies || []).length)) return notify('请选择关联能力项！');
+      const customActions = config.actionFields || [{key:'actionType',visible:config.typeVisible,required:config.typeRequired,name:config.typeName,type:'下拉选择'}];
+      for (const [i, field] of customActions.entries()) { const key=field.key || (i===0?'actionType':`customAction${i}`); if(field.visible !== false && field.required && state.wizard.phases.some(phase=>!String(phase[key] || '').trim())) return notify(`请${field.type==='下拉选择'?'选择':'填写'}${field.name || '自定义字段'}！`); }
+      if (config.competencyVisible === true && config.competencyRequired && state.wizard.phases.some(phase => !(phase.competencies || []).length)) return notify('请选择关联能力项！');
       if (state.wizard.template.steps?.commitment === false) return saveWithCommit(); state.wizard.step = 3; render();
     }
   }
@@ -750,7 +753,7 @@
   root.addEventListener('input', (event) => {
     const el = event.target;
     if (el.hasAttribute('data-st-promise')) { state.wizard.promiseText=el.innerText; state.wizard.promiseHTML=safePromiseHTML(el.innerHTML); const count=root.querySelector('.student-promise-count span'); if(count) count.textContent=`${state.wizard.promiseText.length} 字`; }
-    if (el.dataset.stAbility !== undefined) { const details=state.wizard.competencyDetails[el.dataset.stAbility] ||= {}; details[el.dataset.stAbilityKey]=el.value; }
+    if (el.dataset.stAbility !== undefined) { const details=state.wizard.competencyDetails[el.dataset.stAbility] ||= {}; const person=el.dataset.stAbilityPerson; const values=person && person!=='learner' ? ((details.roles ||= {})[person] ||= {}) : details; values[el.dataset.stAbilityKey]=el.value; }
     if (el.dataset.stTemplateField !== undefined) state.wizard.templateFields[el.dataset.stTemplateField]=el.value;
     if (el.dataset.stSummary !== undefined && state.summaryEditor) { state.summaryEditor.values[el.dataset.stSummary]=el.value; state.summaryEditor.error=''; }
     if (el.dataset.stInput === 'nameFilter') { state.nameFilter = el.value; state.page = 1; render(); const field = root.querySelector('[data-st-input="nameFilter"]'); field?.focus(); field?.setSelectionRange(el.value.length, el.value.length); }
@@ -775,8 +778,9 @@
 
   root.addEventListener('change', (event) => {
     const el = event.target;
+    if (el.hasAttribute('data-ability-viewer')) { state.wizard.abilityViewer=el.value; render(); return; }
     if (el.dataset.roleSearchPerson !== undefined && roleSearch) { const name=el.dataset.roleSearchPerson; if(el.checked && !roleSearch.selected.includes(name)) roleSearch.selected.push(name); else if(!el.checked) roleSearch.selected=roleSearch.selected.filter(item=>item!==name); return; }
-    if (el.dataset.stAbility !== undefined) { const details=state.wizard.competencyDetails[el.dataset.stAbility] ||= {}; details[el.dataset.stAbilityKey]=el.value; return; }
+    if (el.dataset.stAbility !== undefined) { const details=state.wizard.competencyDetails[el.dataset.stAbility] ||= {}; const person=el.dataset.stAbilityPerson; const values=person && person!=='learner' ? ((details.roles ||= {})[person] ||= {}) : details; values[el.dataset.stAbilityKey]=el.value; return; }
     if (el.dataset.stPhaseCompetency !== undefined) { const phase=state.wizard.phases[Number(el.dataset.stIndex)]; phase.competencies ||= []; if(el.checked && !phase.competencies.includes(el.dataset.stPhaseCompetency)) phase.competencies.push(el.dataset.stPhaseCompetency); else if(!el.checked) phase.competencies=phase.competencies.filter(name=>name!==el.dataset.stPhaseCompetency); return; }
     if (el.dataset.stRole !== undefined) { const index=Number(el.dataset.stRole), role=(state.wizard.template.roles || []).filter(r=>r.name!=='学员')[index], people=rolePeople(role,index); if(el.value && !people.includes(el.value)) people.push(el.value); state.wizard.rolePeople[index]=people; refreshPersonPanel(index); return; }
     if (el.dataset.stTemplate !== undefined) { const selected = availableTemplates().find(t=>t.id===el.value); state.wizard.template=selected ? structuredClone(selected) : null; state.wizard.rolePeople={}; state.wizard.templateFields={}; state.wizard.section=0; render(); return; }
@@ -819,7 +823,8 @@
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
-      if (state.drawer) { state.drawer = null; render(); }
+      if (roleSearch) { const index=roleSearch.index; root.querySelector('[data-role-search-modal]')?.remove(); roleSearch=null; root.querySelector(`[data-st-action="role-search-open"][data-st-index="${index}"]`)?.focus({preventScroll:true}); }
+      else if (state.drawer) { state.drawer = null; render(); }
       else if (state.modal) { state.modal = null; render(); }
     }
   });

@@ -44,6 +44,7 @@ html, body { height:100%; margin:0; }
 .preview-resource-row > span { display:grid; gap:6px; min-width:0; }
 .preview-resource-row strong { font-weight:500; overflow-wrap:anywhere; }
 .preview-resource-row > span > span { color:#737880; }
+.preview-course-drawer { width:min(1134px, max(720px, 64vw), 100vw); min-width:0; }
 .preview-methods { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .preview-method-detail { margin-top:16px; padding:18px; border:1px solid #e7e9ed; }
 .preview-method-detail h3, .preview-commit h3 { font-size:15px; font-weight:500; }

@@ -14,7 +14,8 @@
   const state = {
     view: 'list',
     tab: 'plan',
-    filters: { name: '', learner: '', status: '全部', start: '', end: '' },
+    settingsSection: 'templates',
+    filters: { name: '', learner: '', status: [], start: '', end: '' },
     statusOpen: false,
     stats: {
       period: '近一年',
@@ -92,10 +93,12 @@
   }
 
   function statusPicker() {
-    const choices = ['全部','草稿','进行中','已结束','审核中'];
+    const choices = ['草稿','进行中','已结束','审核中'];
+    const selected = state.filters.status;
+    const label = selected.length ? selected.join('、') : '全部';
     return `<div class="filter-item"><label>状态:</label><div class="select-wrap ${state.statusOpen ? 'is-open' : ''}">
-      <button class="select-field" data-action="status-toggle">${state.filters.status}</button><span class="select-arrow">⌄</span>
-      ${state.statusOpen ? `<div class="select-menu">${choices.map((choice) => `<button class="select-option ${choice === state.filters.status ? 'is-selected' : ''}" data-action="status-choose" data-payload="${choice}">${choice}</button>`).join('')}</div>` : ''}
+      <button class="select-field status-multi-value" data-action="status-toggle" aria-expanded="${state.statusOpen}" title="${esc(label)}">${esc(label)}</button><span class="select-arrow">⌄</span>
+      ${state.statusOpen ? `<div class="select-menu status-multi-menu">${['全部',...choices].map((choice) => { const checked = choice === '全部' ? !selected.length : selected.includes(choice); return `<button class="select-option status-multi-option ${checked ? 'is-selected' : ''}" role="checkbox" aria-checked="${checked}" data-action="status-choose" data-payload="${choice}"><span class="status-multi-check" aria-hidden="true">${checked ? '✓' : ''}</span>${choice}</button>`; }).join('')}</div>` : ''}
     </div></div>`;
   }
 
@@ -105,7 +108,7 @@
         && (!state.filters.learner || item.learner.includes(state.filters.learner))
         && (!state.filters.start || item.period.split(' ~ ')[1] >= state.filters.start)
         && (!state.filters.end || item.period.split(' ~ ')[0] <= state.filters.end)
-        && (state.filters.status === '全部' || item.status === state.filters.status);
+        && (!state.filters.status.length || state.filters.status.includes(item.status));
     });
   }
 
@@ -318,13 +321,15 @@
 
   function settingsPage() {
     const mentor = source.systemSettings.mentors[0];
-    return `<div class="view admin-view">${tabs('settings')}<div class="settings-page">
-      <section class="setting-section"><h2 class="setting-title">IDP 模板</h2>${window.IDP_TEMPLATES.list()}</section>
-      <section class="setting-section"><h2 class="setting-title">审核流程设置</h2>${toggleRow('审核流','audit','开启审核流程后，所有IDP计划在下发时都必须经过审核才能下发至学员，审核流的设置请参见审核管理。')}</section>
-      <section class="setting-section"><h2 class="setting-title">个人发展计划导师名单</h2><div class="mentor-toolbar">${button('添加导师','add-mentor',{primary:true})}${button('删除导师','mentor-delete',{primary:true})}</div><p class="module-intro">名单中的导师，在学员端默认开启 “我辅导的” 页面并有“下发计划”的按钮</p><table class="settings-mini-table"><thead><tr><th style="width:48px">${check(false,'noop')}</th><th>工号</th><th>姓名</th><th>岗位</th><th>部门</th><th>操作</th></tr></thead><tbody><tr><td>${check(false,'noop')}</td><td>${mentor.employeeId}</td><td>${mentor.name}</td><td>${mentor.role}</td><td>${mentor.department}</td><td>${button('删除','mentor-delete',{textDanger:true})}</td></tr></tbody></table><div class="small-pager"><span>共 1 条</span><button class="page-btn" disabled>‹</button><button class="page-btn is-active">1</button><button class="page-btn" disabled>›</button><select class="pager-select"><option>5条/页</option></select><span>前往</span><input class="page-input" value="1"/><span>页</span></div></section>
-      <section class="setting-section"><h2 class="setting-title">项目消息通知设置</h2>${noticeGrid()}</section>
-      <section class="setting-section"><h2 class="setting-title">学员、讲师端操作设置</h2>${toggleRow('允许上传封面','uploadCover','开启后，学员和讲师可以上传本地图片作为个人发展计划的封面')}${toggleRow('允许导师互相修改任务内容','mentorEdit','开启后，同一个项目中的导师可以互相修改在学员具体计划的任务')}</section>
-      <div class="settings-save">${button('保存','save-settings',{primary:true})}</div></div></div>`;
+    const sections = {
+      'templates': `<section class="setting-section"><h2 class="setting-title">IDP 模板</h2>${window.IDP_TEMPLATES.list()}</section>`,
+      'audit': `<section class="setting-section"><h2 class="setting-title">审核流程设置</h2>${toggleRow('审核流','audit','开启审核流程后，所有IDP计划在下发时都必须经过审核才能下发至学员，审核流的设置请参见审核管理。')}</section>`,
+      'mentors': `<section class="setting-section"><h2 class="setting-title">个人发展计划导师名单</h2><div class="mentor-toolbar">${button('添加导师','add-mentor',{primary:true})}${button('删除导师','mentor-delete',{primary:true})}</div><p class="module-intro">名单中的导师，在学员端默认开启 “我辅导的” 页面并有“下发计划”的按钮</p><table class="settings-mini-table"><thead><tr><th style="width:48px">${check(false,'noop')}</th><th>工号</th><th>姓名</th><th>岗位</th><th>部门</th><th>操作</th></tr></thead><tbody><tr><td>${check(false,'noop')}</td><td>${mentor.employeeId}</td><td>${mentor.name}</td><td>${mentor.role}</td><td>${mentor.department}</td><td>${button('删除','mentor-delete',{textDanger:true})}</td></tr></tbody></table><div class="small-pager"><span>共 1 条</span><button class="page-btn" disabled>‹</button><button class="page-btn is-active">1</button><button class="page-btn" disabled>›</button><select class="pager-select"><option>5条/页</option></select><span>前往</span><input class="page-input" value="1"/><span>页</span></div></section>`,
+      'notices': `<section class="setting-section"><h2 class="setting-title">项目消息通知设置</h2><div class="mentor-toolbar">${button('编辑消息模板','noop',{primary:true})}</div>${noticeGrid()}</section>`,
+      'operations': `<section class="setting-section"><h2 class="setting-title">学员、讲师端操作设置</h2>${toggleRow('允许上传封面','uploadCover','开启后，学员和讲师可以上传本地图片作为个人发展计划的封面')}${toggleRow('允许导师互相修改任务内容','mentorEdit','开启后，同一个项目中的导师可以互相修改在学员具体计划的任务')}</section>`,
+    };
+    const nav = [['templates','IDP 模板'],['audit','审核流程设置'],['mentors','导师名单'],['notices','项目消息通知设置'],['operations','学员、讲师端操作设置']];
+    return `<div class="view admin-view">${tabs('settings')}<div class="settings-layout"><nav class="settings-nav" aria-label="系统设置菜单">${nav.map(([id,label])=>`<button type="button" data-action="settings-section" data-payload="${id}" class="${state.settingsSection===id?'is-active':''}" ${state.settingsSection===id?'aria-current="page"':''}>${label}</button>`).join('')}</nav><div class="settings-main"><div class="settings-page">${sections[state.settingsSection]}</div>${state.settingsSection==='templates'?'':`<div class="settings-save">${button('保存','save-settings',{primary:true})}</div>`}</div></div></div>`;
   }
 
   function calendar() {
@@ -429,7 +434,7 @@
   }
 
   function confirmModal(title, copy, action) {
-    return `<div class="overlay"><section class="modal narrow"><div class="modal-head">${title}<button class="modal-close" data-action="modal-close">×</button></div><div class="modal-body"><p class="confirm-copy">${copy}</p></div><div class="modal-foot">${button('取消','modal-close')}${button('确定',action,{primary:true})}</div></section></div>`;
+    return `<div class="overlay"><section class="modal narrow confirm-dialog" role="dialog" aria-modal="true"><div class="modal-head">${title}<button class="modal-close" data-action="modal-close">×</button></div><div class="modal-body"><p class="confirm-copy">${copy}</p></div><div class="modal-foot">${button('取消','modal-close')}${button('确定',action,{primary:true})}</div></section></div>`;
   }
 
   function render() {
@@ -515,6 +520,7 @@
     const action = node.dataset.action;
     const payload = node.dataset.payload || '';
 
+    if (action === 'settings-section') { state.settingsSection=payload; render(); return; }
     if (action === 'templates-open') { state.view = 'templates'; window.IDP_TEMPLATES.open(); render(); return; }
     if (action === 'templates-back') { state.view = 'list'; state.tab = 'settings'; render(); return; }
     if (action.startsWith('template-')) { const scroll = app.querySelector('.tpl-editor-body')?.scrollTop || 0; if (window.IDP_TEMPLATES.handle(action, payload, node)) { state.view = window.IDP_TEMPLATES.isEditing() ? 'templates' : 'list'; if (state.view === 'list') state.tab = 'settings'; render(); const body=app.querySelector('.tpl-editor-body'); if (body && action !== 'template-section') body.scrollTop=scroll; } return; }
@@ -544,9 +550,9 @@
 
     if (action === 'tab') { state.view = 'list'; state.tab = payload; state.statusOpen = false; state.stats.periodOpen = false; state.stats.statusOpen = false; state.stats.activePoint = null; render(); return; }
     if (action === 'status-toggle') { state.statusOpen = !state.statusOpen; render(); return; }
-    if (action === 'status-choose') { state.filters.status = payload; state.statusOpen = false; state.selected.clear(); state.page = 1; render(); return; }
+    if (action === 'status-choose') { const selected = state.filters.status; state.filters.status = payload === '全部' ? [] : selected.includes(payload) ? selected.filter(status => status !== payload) : [...selected, payload]; state.selected.clear(); state.page = 1; render(); return; }
     if (action === 'query') { state.statusOpen = false; state.selected.clear(); state.page = 1; render(); return; }
-    if (action === 'reset') { state.filters = { name: '', learner: '', status: '全部', start: '', end: '' }; state.statusOpen = false; state.selected.clear(); state.page = 1; render(); return; }
+    if (action === 'reset') { state.filters = { name: '', learner: '', status: [], start: '', end: '' }; state.statusOpen = false; state.selected.clear(); state.page = 1; render(); return; }
     if (action === 'row-select') { const index = Number(payload); node.checked ? state.selected.add(index) : state.selected.delete(index); render(); return; }
     if (action === 'all-select') {
       const allRows = currentPageRows();
@@ -617,7 +623,7 @@
 
   app.addEventListener('input', (event) => {
     const element = event.target;
-    if (state.view === 'templates' || element.hasAttribute('data-template-query')) window.IDP_TEMPLATES.input(element);
+    if (state.view === 'templates' || element.hasAttribute('data-template-query') || element.hasAttribute('data-template-page-jump')) window.IDP_TEMPLATES.input(element);
     if (element.dataset.batch && state.batch) state.batch[element.dataset.batch] = element.value;
     if (element.dataset.filter) state.filters[element.dataset.filter] = element.value;
     if (element.dataset.statsFilter) state.stats.filters[element.dataset.statsFilter] = element.value;
@@ -656,7 +662,7 @@
 
   app.addEventListener('change', (event) => {
     const element = event.target;
-    if (state.view === 'templates' && window.IDP_TEMPLATES.change(element)) { const scroll=app.querySelector('.tpl-editor-body')?.scrollTop || 0; render(); const body=app.querySelector('.tpl-editor-body'); if(body) body.scrollTop=scroll; return; }
+    if ((state.view === 'templates' || element.hasAttribute('data-template-page-size') || element.hasAttribute('data-template-page-jump')) && window.IDP_TEMPLATES.change(element)) { const scroll=app.querySelector('.tpl-editor-body')?.scrollTop || 0; render(); const body=app.querySelector('.tpl-editor-body'); if(body) body.scrollTop=scroll; return; }
     if (element.dataset.batch === 'departmentQuery') { render(); return; }
     if (element.dataset.setting) { state.settings[element.dataset.setting] = element.checked; render(); return; }
     if (element.dataset.radio) { state.settings[element.dataset.radio] = element.value === 'true'; render(); return; }
@@ -671,6 +677,8 @@
   });
 
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && (state.view === 'templates' || (state.view === 'list' && state.tab === 'settings')) && window.IDP_TEMPLATES.closeOrg()) { render(); return; }
+    if (event.key === 'Escape' && state.batch?.popup) { state.batch.popup=null; render(); return; }
     if (event.key === 'Escape' && state.modal) { state.modal = null; state.moduleEditor = null; render(); }
   });
 
