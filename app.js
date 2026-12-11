@@ -506,6 +506,11 @@
     app.querySelectorAll('.is-dragging, .is-drop-target').forEach(el => el.classList.remove('is-dragging', 'is-drop-target'));
   });
   app.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing && event.target.matches('.tpl-plan-section-name')) {
+      const finish = event.target.closest('[data-section-index]').querySelector('[data-action="template-section-name-finish"]');
+      if (finish) { event.preventDefault(); finish.click(); }
+      return;
+    }
     const handle = event.target.closest('[data-section-drag]');
     if (!handle || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
@@ -523,7 +528,29 @@
     if (action === 'settings-section') { state.settingsSection=payload; render(); return; }
     if (action === 'templates-open') { state.view = 'templates'; window.IDP_TEMPLATES.open(); render(); return; }
     if (action === 'templates-back') { state.view = 'list'; state.tab = 'settings'; render(); return; }
-    if (action.startsWith('template-')) { const scroll = app.querySelector('.tpl-editor-body')?.scrollTop || 0; if (window.IDP_TEMPLATES.handle(action, payload, node)) { state.view = window.IDP_TEMPLATES.isEditing() ? 'templates' : 'list'; if (state.view === 'list') state.tab = 'settings'; render(); const body=app.querySelector('.tpl-editor-body'); if (body && action !== 'template-section') body.scrollTop=scroll; } return; }
+    if (action.startsWith('template-')) {
+      const scroll = app.querySelector('.tpl-editor-body')?.scrollTop || 0;
+      if (window.IDP_TEMPLATES.handle(action, payload, node)) {
+        state.view = window.IDP_TEMPLATES.isEditing() ? 'templates' : 'list';
+        if (state.view === 'list') state.tab = 'settings';
+        render();
+        const body = app.querySelector('.tpl-editor-body');
+        if (body && action !== 'template-section') body.scrollTop = scroll;
+        if (action === 'template-section-add') {
+          app.querySelector('.tpl-sections > :last-child .tpl-plan-section-name')?.focus();
+        } else if (['template-section-toggle','template-section-name-edit','template-section-name-finish'].includes(action)) {
+          const row = app.querySelector(`[data-section-index="${payload}"]`);
+          const target = action === 'template-section-name-edit' ? '.tpl-plan-section-name'
+            : action === 'template-section-toggle' ? '.tpl-plan-disclosure' : '[data-action="template-section-name-edit"], .tpl-plan-section-name';
+          const control = row?.querySelector(target);
+          control?.focus({ preventScroll: true });
+          if (action === 'template-section-toggle') control?.scrollIntoView({ block: 'nearest' });
+        } else if (['template-competency-link-toggle','template-custom-settings','template-action-fields-toggle'].includes(action)) {
+          app.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
+        }
+      }
+      return;
+    }
 
     if (action === 'batch-open') { state.batch = { people:[], selected:new Set(), pending:new Set(), popup:'', query:'', treeOpen:false, name:'', start:'', end:'', description:'' }; render(); return; }
     if (action === 'batch-close') { state.batch = null; render(); return; }
@@ -662,7 +689,20 @@
 
   app.addEventListener('change', (event) => {
     const element = event.target;
-    if ((state.view === 'templates' || element.hasAttribute('data-template-page-size') || element.hasAttribute('data-template-page-jump')) && window.IDP_TEMPLATES.change(element)) { const scroll=app.querySelector('.tpl-editor-body')?.scrollTop || 0; render(); const body=app.querySelector('.tpl-editor-body'); if(body) body.scrollTop=scroll; return; }
+    if ((state.view === 'templates' || element.hasAttribute('data-template-page-size') || element.hasAttribute('data-template-page-jump')) && window.IDP_TEMPLATES.change(element)) {
+      const scroll = app.querySelector('.tpl-editor-body')?.scrollTop || 0;
+      const planCheck = element.closest('.tpl-editor-plan-information, .tpl-editor-action') && element.dataset.templateCheck;
+      const tableScroll = element.closest('.tpl-plan-table-scroll')?.scrollLeft;
+      render();
+      const body = app.querySelector('.tpl-editor-body');
+      if (body) body.scrollTop = scroll;
+      if (planCheck) {
+        const control = app.querySelector(`[data-template-check="${planCheck}"]`);
+        if (tableScroll !== undefined) control.closest('.tpl-plan-table-scroll').scrollLeft = tableScroll;
+        control.focus({ preventScroll: true });
+      }
+      return;
+    }
     if (element.dataset.batch === 'departmentQuery') { render(); return; }
     if (element.dataset.setting) { state.settings[element.dataset.setting] = element.checked; render(); return; }
     if (element.dataset.radio) { state.settings[element.dataset.radio] = element.value === 'true'; render(); return; }
