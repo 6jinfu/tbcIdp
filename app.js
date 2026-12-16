@@ -13,7 +13,7 @@
 
   const state = {
     view: 'list',
-    tab: 'plan',
+    tab: location.hash === '#dashboard' ? 'dashboard' : 'plan',
     settingsSection: 'templates',
     filters: { name: '', learner: '', status: [], start: '', end: '' },
     statusOpen: false,
@@ -149,31 +149,7 @@
   }
 
   function dashboardPage() {
-    const plans = source.plans;
-    const total = plans.length;
-    const people = new Set(plans.map(plan => String(plan.employeeId || '').trim()).filter(id => id && id !== '--')).size;
-    const counts = plans.reduce((result, plan) => {
-      const status = String(plan.status || '').trim() || '未标明';
-      result[status] = (result[status] || 0) + 1;
-      return result;
-    }, {});
-    const departments = plans.reduce((result, plan) => {
-      const name = String(plan.department || '').trim();
-      const key = !name || name === '--' ? '未标明' : name;
-      result[key] = (result[key] || 0) + 1;
-      return result;
-    }, {});
-    const statusOrder = ['草稿', '审核中', '审核失败', '未开始', '进行中', '已结束', '中止'];
-    const statuses = Object.keys(counts).sort((a,b) => (statusOrder.indexOf(a) < 0 ? 99 : statusOrder.indexOf(a)) - (statusOrder.indexOf(b) < 0 ? 99 : statusOrder.indexOf(b)) || a.localeCompare(b, 'zh-CN'));
-    const groups = Object.entries(departments).sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'));
-    const row = (name, count) => `<div class="dashboard-data-row"><span>${esc(name)}</span><div class="executive-bar" aria-hidden="true"><i style="width:${total ? count / total * 100 : 0}%"></i></div><strong>${count} 个</strong><span>${total ? (count / total * 100).toFixed(1) : '0.0'}%</span></div>`;
-    return `<div class="view admin-view">${tabs('dashboard')}<div class="dashboard executive-dashboard">
-      <header class="dashboard-heading"><h1>IDP 开展看板</h1></header>
-      <p class="dashboard-scope">统计范围：当前项目已加载的 ${total} 条计划记录，数据随计划列表变化。</p>
-      <div class="dashboard-real-metrics"><div><span>计划总数</span><strong>${total}<small> 个</small></strong></div><div><span>涉及学员</span><strong>${people}<small> 人</small></strong><p>按有工号的学员去重</p></div><div><span>进行中</span><strong>${counts['进行中'] || 0}<small> 个</small></strong></div><div><span>已结束</span><strong>${counts['已结束'] || 0}<small> 个</small></strong></div></div>
-      <div class="dashboard-real-grid"><section class="executive-panel"><div class="executive-panel-head"><h2>计划状态分布</h2><span>按计划数量统计</span></div>${total ? `<div class="dashboard-data-list">${statuses.map(status => row(status,counts[status])).join('')}</div>` : '<p class="dashboard-no-data">暂无计划记录</p>'}</section>
-      <section class="executive-panel"><div class="executive-panel-head"><h2>部门计划分布</h2><span>按计划所属部门统计</span></div>${total ? `<div class="dashboard-data-list">${groups.map(([name,count]) => row(name,count)).join('')}</div>` : '<p class="dashboard-no-data">暂无计划记录</p>'}</section></div>
-    </div></div>`;
+    return `<div class="view admin-view idp-board">${tabs('dashboard')}${window.IDP_BOARD.render()}</div>`;
   }
 
   function statsDateRange() {
